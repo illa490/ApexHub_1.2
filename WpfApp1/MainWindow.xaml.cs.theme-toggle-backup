@@ -1,0 +1,516 @@
+﻿using Microsoft.Win32;
+using System;
+using System.CodeDom.Compiler;
+using System.Collections.Immutable;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+using System.Windows.Navigation;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using WpfAnimatedGif;
+
+
+namespace WpfApp1
+{
+
+    public partial class MainWindow : Window
+    {
+        private readonly DispatcherTimer _blurTimer = new DispatcherTimer();
+        private double _pendingBlurRadius;
+        private readonly DispatcherTimer _opacityTimer1 = new DispatcherTimer();
+        private readonly DispatcherTimer _opacityTimer2 = new DispatcherTimer();
+        private readonly DispatcherTimer _opacityTimer3 = new DispatcherTimer();
+        private readonly DispatcherTimer _opacityTimer4 = new DispatcherTimer();
+
+        private double _pendingOpacity1;
+        private double _pendingOpacity2;
+        private double _pendingOpacity3;
+        private double _pendingOpacity4;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+
+            menu1.IsChecked = true;
+            currentPage = OptimizationPage;
+            OptimizationPage.Opacity = 1;
+            _blurTimer.Interval = TimeSpan.FromMilliseconds(20);
+            _blurTimer.Tick += BlurTimer_Tick;
+            _opacityTimer1.Interval = TimeSpan.FromMilliseconds(20);
+            _opacityTimer1.Tick += OpacityTimer1_Tick;
+
+            _opacityTimer2.Interval = TimeSpan.FromMilliseconds(20);
+            _opacityTimer2.Tick += OpacityTimer2_Tick;
+
+            _opacityTimer3.Interval = TimeSpan.FromMilliseconds(20);
+            _opacityTimer3.Tick += OpacityTimer3_Tick;
+
+            _opacityTimer4.Interval = TimeSpan.FromMilliseconds(20);
+            _opacityTimer4.Tick += OpacityTimer4_Tick;
+
+        }
+
+
+        private void MenuButton_Checked(object sender, RoutedEventArgs e)
+        {
+            RadioButton checked_ = sender as RadioButton;
+
+            if (checked_ == menu1)
+                ShowPage(OptimizationPage);
+            else if (checked_ == menu2)
+                ShowPage(ProfilePage);
+            else if (checked_ == menu3)
+                ShowPage(SettingsPage);
+        }
+
+        private Grid currentPage = null;
+
+        private void ShowPage(Grid pageToShow)
+        {
+            if (currentPage == pageToShow)
+                return;
+
+            if (currentPage != null)
+            {
+                var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(150));
+                fadeOut.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn };
+
+                
+
+                fadeOut.Completed += (s, args) =>
+                {
+                    currentPage.Visibility = Visibility.Collapsed;
+                    ShowNewPage(pageToShow);
+                };
+                currentPage.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+            }
+            else
+            {
+                ShowNewPage(pageToShow);
+            }
+        }
+
+        private void ShowNewPage(Grid pageToShow)
+        {
+            pageToShow.Opacity = 0;
+            pageToShow.Visibility = Visibility.Visible;
+
+            var fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(250));
+            fadeIn.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+            pageToShow.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+
+            currentPage = pageToShow;   
+        }
+
+        private void ScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            ScrollViewer scrollViewer = (ScrollViewer)sender;
+
+           
+            double scrollStep = 2;
+
+            if (e.Delta > 0)
+                scrollViewer.ScrollToVerticalOffset(scrollViewer.VerticalOffset - scrollStep);
+            else
+                scrollViewer.ScrollToVerticalOffset(scrollViewer.VerticalOffset + scrollStep);
+
+            e.Handled = true; 
+        }
+
+        private void MyLogoBorder_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == System.Windows.Input.MouseButton.Left)
+            {
+                OpenFileDialog ofd = new OpenFileDialog();
+                ofd.Filter = "Файли зображень (*.gif;*.png;*.jpg)|*.gif;*.png;*.jpg";
+                if (ofd.ShowDialog() == true)
+                {
+                    try
+                    {
+                        BitmapImage ima = new BitmapImage();
+                        ima.BeginInit();
+                        ima.UriSource = new Uri(ofd.FileName);
+                        ima.EndInit();
+
+
+                        ImageBehavior.SetAnimatedSource(GifPlayer, ima);
+
+                        if (PlusIcon != null)
+                        {
+                            PlusIcon.Visibility = Visibility.Collapsed;
+
+
+                        }
+
+                        if (shadow != null)
+                        {
+                            DoubleAnimation animshadow = new DoubleAnimation();
+                            animshadow.To = 0.8;
+                            animshadow.Duration = TimeSpan.FromMilliseconds(700);
+                            animshadow.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut };
+
+                            shadow.BeginAnimation(DropShadowEffect.OpacityProperty, animshadow);
+
+                        }
+
+                        if (helptext != null)
+                        {
+                            DoubleAnimation animshadowTetx = new DoubleAnimation();
+                            animshadowTetx.To = 0;
+                            animshadowTetx.Duration = TimeSpan.FromMilliseconds(450);
+                            animshadowTetx.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut };
+
+                            helptext.BeginAnimation(OpacityProperty, animshadowTetx);
+
+                        }
+
+
+
+
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("Error: " + ex);
+                    }
+
+                }
+            }
+        }
+
+        private async void Button_Click_1(object sender, RoutedEventArgs e)
+        {
+            DoubleAnimation animStarrtMunu = new DoubleAnimation();
+            animStarrtMunu.To = -600;
+            animStarrtMunu.Duration = TimeSpan.FromMilliseconds(700);
+            animStarrtMunu.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut };
+
+            MenuTransform.BeginAnimation(TranslateTransform.XProperty, animStarrtMunu);
+
+
+            DoubleAnimation animOpac = new DoubleAnimation();
+            animOpac.To = 0;
+            animOpac.Duration = TimeSpan.FromMilliseconds(370);
+            animOpac.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut };
+
+            animOpac.Completed += (s, e) =>
+            {
+                startMenu.Visibility = Visibility.Collapsed;
+
+
+
+            };
+
+            maingrid.Opacity = 0;
+            maingrid.Visibility = Visibility.Visible;
+
+            startMenu.BeginAnimation(UIElement.OpacityProperty, animOpac);
+
+            await Task.Delay(1000);
+
+            DoubleAnimation MainOPA = new DoubleAnimation();
+            MainOPA.To = 1;
+            MainOPA.Duration = TimeSpan.FromMilliseconds(370);
+            MainOPA.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut };
+
+            MainOPA.Completed += (s, e) =>
+            {
+                maingrid.Visibility = Visibility.Visible;
+            };
+
+
+
+
+
+            maingrid.BeginAnimation(UIElement.OpacityProperty, MainOPA);
+            DoubleAnimation tr1 = new DoubleAnimation();
+            tr1.To = 0;
+            tr1.Duration = TimeSpan.FromMilliseconds(600);
+            tr1.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut };
+
+
+            MenuTransform1.BeginAnimation(TranslateTransform.YProperty, tr1);
+        }
+
+        [DllImport("psapi.dll")]
+        static extern int EmptyWorkingSet(IntPtr hwProc);
+        public async Task PCOptumyzet(Progress<string> progres1)
+        {
+            try
+            {
+                string tempPath = System.IO.Path.GetTempPath();
+                DirectoryInfo tempDir = new DirectoryInfo(tempPath);
+
+                foreach (FileInfo file in tempDir.GetFiles())
+                {
+                    try
+                    {
+                        file.Delete();
+                    }
+                    catch { }
+
+                }
+                Process[] proc = Process.GetProcesses();
+                foreach (Process process in proc)
+                {
+                    try
+                    {
+                        EmptyWorkingSet(process.Handle);
+                    }
+                    catch { }
+                }
+
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Error: {ex.Message}");
+            }
+
+
+        }
+        private bool Directed(string Path)
+        {
+            try { return true; } catch { return false; }
+        }
+
+
+
+
+
+        private async void Button_Click(object sender, RoutedEventArgs e)
+        {
+            LogTextBlock.Text = " Starting...\n";
+
+            var progres1 = new Progress<string>(message =>
+            {
+                LogTextBlock.Text += message + "\n";
+                LogScrollViewer.ScrollToBottom();
+            });
+
+
+            await Task.Run(() => DeleteFileInPC(progres1));
+
+        }
+
+
+        public async Task DeleteFileInPC(IProgress<string> progres1)
+        {
+
+
+            int FileDeletable = 0;
+            int FouldersDeletable = 0;
+            int OPmemory = 0;
+
+            try
+            {
+
+                string tempPath = System.IO.Path.GetTempPath();
+                System.IO.DirectoryInfo dirPath = new DirectoryInfo(tempPath);
+
+                foreach (System.IO.FileInfo file in dirPath.GetFiles())
+                {
+                    try
+                    {
+                        string filename = file.Name;
+                        file.Delete();
+                        FileDeletable++;
+                        progres1.Report($"File deleted: {filename}");
+                    }
+
+                    catch { }
+                }
+                    foreach (System.IO.DirectoryInfo foulders in dirPath.GetDirectories())
+                    {
+                        try
+                        {
+                            string fouldersname = foulders.Name;
+                            foulders.Delete(true);
+                            FouldersDeletable++;
+                            progres1.Report($" File deleted: {fouldersname}");
+                        }
+                        catch { }
+                    }
+                    string pathFiles = @"C:\Windows\Prefetch";
+                    if (DirectoryExists(pathFiles))
+                    {
+                        progres1.Report($"\n Deleted cashe...");
+
+                        System.IO.DirectoryInfo direcINF = new System.IO.DirectoryInfo(pathFiles);
+
+                        foreach (System.IO.FileInfo cashe in direcINF.GetFiles())
+                        {
+
+                            try
+                            {
+                                cashe.Delete();
+                                FileDeletable++;
+                            }
+                            catch { }
+                        }
+                    }
+                    progres1.Report($"\n Ram optimize...");
+
+                    System.Diagnostics.Process[] proce = System.Diagnostics.Process.GetProcesses();
+                    {
+                        foreach (System.Diagnostics.Process process in proce)
+                        {
+                            try
+                            {
+                                string processname = process.ProcessName;
+                                int processd = EmptyWorkingSet(process.Handle);
+
+                                if (processd != 0)
+                                {
+                                    OPmemory++;
+                                }
+                                else
+                                {
+                                    progres1.Report("\n Memory processes closed: 0");
+                                }
+                            }
+                            catch { }
+                        }
+
+
+                        progres1.Report("\n ============================");
+                        progres1.Report(" Optimaze Finished!");
+                        progres1.Report($" Deleted Files: {FileDeletable}");
+                        progres1.Report($" Deleted Foulders: {FouldersDeletable}");
+                        progres1.Report($" Optimazed RAW progess {OPmemory}");
+                        progres1.Report(" ============================");
+                    }
+                
+
+            } catch (Exception ex) {
+                progres1.Report("\n Error: " + ex);
+            }
+        }
+                        
+
+                    
+          
+        private bool DirectoryExists(string folderPath)
+        {
+            try { return System.IO.Directory.Exists(folderPath); } catch { return false; }
+        }
+
+        private void MinimizeButton_Click(object sender, RoutedEventArgs e)
+        {
+            this.WindowState = WindowState.Minimized;
+        }
+
+        private void CloseButton_Click(object sender, RoutedEventArgs e)
+        {
+            this.Close();
+        }
+
+        private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+{
+    if (e.ChangedButton == MouseButton.Left)
+        this.DragMove();
+}
+
+        private void Slider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            _pendingOpacity1 = e.NewValue;
+
+            _opacityTimer1.Stop();
+            _opacityTimer1.Start();
+        }
+
+        private void Slider_ValueChanged_1(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            _pendingBlurRadius = e.NewValue;
+
+            _blurTimer.Stop();
+            _blurTimer.Start();
+        }
+
+        private void BlurTimer_Tick(object sender, EventArgs e)
+        {
+            _blurTimer.Stop();
+
+            blur1.Radius = _pendingBlurRadius;
+            blur2.Radius = _pendingBlurRadius;
+            blur3.Radius = _pendingBlurRadius;
+            blur4.Radius = _pendingBlurRadius;
+        }
+
+        private void Slider_ValueChanged_2(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            _pendingOpacity2 = e.NewValue;
+
+            _opacityTimer2.Stop();
+            _opacityTimer2.Start();
+        }   
+
+        private void Slider_ValueChanged_3(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            _pendingOpacity3 = e.NewValue;
+
+            _opacityTimer3.Stop();
+            _opacityTimer3.Start();
+        }
+
+        private void OpacityTimer1_Tick(object sender, EventArgs e)
+        {
+            _opacityTimer1.Stop();
+
+            OSBor.Opacity = _pendingOpacity1;
+        }
+
+        private void OpacityTimer2_Tick(object sender, EventArgs e)
+        {
+            _opacityTimer2.Stop();
+
+            op1.Opacity = _pendingOpacity2;
+            op2.Opacity = _pendingOpacity2;
+        }
+        private void OpacityTimer3_Tick(object sender, EventArgs e)
+        {
+            _opacityTimer3.Stop();
+
+            br1.Opacity = _pendingOpacity3;
+            br2.Opacity = _pendingOpacity3;
+            br3.Opacity = _pendingOpacity3;
+            br4.Opacity = _pendingOpacity3;
+            
+        }
+        private void OpacityTimer4_Tick(object sender, EventArgs e)
+        {
+            _opacityTimer4.Stop();
+
+            hower1.Opacity = _pendingOpacity4;
+           
+            
+        }
+
+        private void Slider_ValueChanged_4(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            _pendingOpacity4 = e.NewValue;
+
+            _opacityTimer4.Stop();
+            _opacityTimer4.Start();
+        }
+    }
+
+
+}
+
+
+
+
+
